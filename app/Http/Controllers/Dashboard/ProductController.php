@@ -10,6 +10,7 @@ use App\Models\ProductExport;
 use App\Notifications\ProductNotification;
 use App\Traits\ExportTrait;
 use App\Traits\ProductImageUploads;
+use App\Traits\ProductImport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -17,12 +18,13 @@ use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
-    use ProductImageUploads, ExportTrait;
+    use ProductImageUploads, ExportTrait, ProductImport;
 
     public function __construct()
     {
         $this->middleware('permissionMiddleware:read-products')->only(['index', 'export']);
         $this->middleware('permissionMiddleware:create-products')->only(['create', 'store']);
+        $this->middleware('permissionMiddleware:import-products')->only(['import', 'importForm']);
         $this->middleware('permissionMiddleware:update-products')->only(['edit', 'update']);
         $this->middleware('permissionMiddleware:delete-products')->only('destroy');
     }
@@ -109,6 +111,9 @@ class ProductController extends Controller
         try {
             DB::beginTransaction();
             $product = Product::create(array_merge($validated, [
+                'sku' => null,
+                'category_id' => null,
+                'status' => 1,
                 'created_by_type' => 'user',
                 'created_by_id' => auth('user')->id(),
             ]));
@@ -149,9 +154,7 @@ class ProductController extends Controller
         try {
             DB::beginTransaction();
             $product->update($validated);
-            if (array_key_exists('sku', $validated) && ($validated['sku'] ?? null) !== $oldSku) {
-                $this->renameProductImagesForSku($product);
-            }
+            $product->update(['sku' => null, 'category_id' => null, 'status' => 1]);
             $this->storeProductImages($product, $request, 'user', auth('user')->id());
             if ($product->merchant_id && (int) $product->merchant_id !== (int) $oldMerchantId) {
                 $this->notifyMerchant($product, 'product_assigned', trans('admin.New product assigned to you'));
@@ -187,19 +190,15 @@ class ProductController extends Controller
     public function export(Request $request)
     {
         // The export follows the on-page scope: completion=complete exports
-        // only fully-required products, completion=needs exports only the
-        // incomplete ones, completion=all exports everything matching the
-        // other filters. Without a completion parameter the historical
-        // behaviour (complete only) is preserved.
+        // only fully-required products (Arabic name + Arabic description +
+        // price), completion=needs exports only the incomplete ones,
+        // completion=all exports everything matching the other filters.
+        // Without a completion parameter the historical behaviour
+        // (complete only) is preserved.
         $completion = $request->query('completion', 'complete');
 
-        $bothLanguagesComplete = function ($query) {
+        $arabicComplete = function ($query) {
             $query->whereHas('translations', function ($query) {
-                    $query->where('locale', 'en')
-                        ->whereNotNull('name')->where('name', '!=', '')
-                        ->whereNotNull('description')->where('description', '!=', '');
-                })
-                ->whereHas('translations', function ($query) {
                     $query->where('locale', 'ar')
                         ->whereNotNull('name')->where('name', '!=', '')
                         ->whereNotNull('description')->where('description', '!=', '');
@@ -210,15 +209,10 @@ class ProductController extends Controller
         $query = Product::with(['merchant', 'category', 'images', 'translations'])->orderBy('id');
 
         if ($completion === 'complete') {
-            $bothLanguagesComplete($query);
+            $arabicComplete($query);
         } elseif ($completion === 'needs') {
-            $query->where(function ($query) use ($bothLanguagesComplete) {
+            $query->where(function ($query) {
                 $query->whereNull('price')
-                    ->orWhereDoesntHave('translations', function ($query) {
-                        $query->where('locale', 'en')
-                            ->whereNotNull('name')->where('name', '!=', '')
-                            ->whereNotNull('description')->where('description', '!=', '');
-                    })
                     ->orWhereDoesntHave('translations', function ($query) {
                         $query->where('locale', 'ar')
                             ->whereNotNull('name')->where('name', '!=', '')
@@ -275,16 +269,16 @@ class ProductController extends Controller
         // 40-column export file (sheet "Worksheet") exactly.
         $columns = [
             'productid' => fn ($row) => (string) $row->id,
-            'sku' => fn ($row) => (string) $row->sku,
-            'name_en' => fn ($row) => (string) ($row->translate('en')?->name ?? ''),
+            'sku' => fn ($row) => '',
+            'name_en' => fn ($row) => '',
             'name_ar' => fn ($row) => (string) ($row->translate('ar')?->name ?? ''),
             'name_chin' => fn ($row) => '',
-            'description_en' => fn ($row) => (string) ($row->translate('en')?->description ?? ''),
+            'description_en' => fn ($row) => '',
             'description_ar' => fn ($row) => (string) ($row->translate('ar')?->description ?? ''),
             'description_chin' => fn ($row) => '',
             'short_description_en' => fn ($row) => '',
             'short_description_ar' => fn ($row) => '',
-            'productavail' => fn ($row) => $row->isActive() ? 'Active' : 'Inactive',
+            'productavail' => fn ($row) => '',
             'quantity' => fn ($row) => (string) $row->quantity,
             'price' => fn ($row) => $row->price !== null ? number_format((float) $row->price, 2, '.', '') : '',
             'sale_price' => fn ($row) => '0.00',
@@ -310,13 +304,51 @@ class ProductController extends Controller
             'prodaffpercentprofit' => fn ($row) => '',
             'lastquantityadded' => fn ($row) => (string) $row->quantity,
             'tags' => fn ($row) => '',
-            'refcollectionid' => fn ($row) => $row->category_id ? (string) $row->category_id : '',
-            'collectionname' => fn ($row) => (string) ($row->category?->translate('en')?->name ?? $row->category?->name ?? ''),
+            'refcollectionid' => fn ($row) => '',
+            'collectionname' => fn ($row) => '',
             'MainImageLink' => fn ($row) => (string) ($row->primaryImage()?->url ?? ''),
             'productsitelink' => fn ($row) => '',
         ];
 
         return $this->exportToJSON($query, $columns);
+    }
+
+    public function importForm()
+    {
+        return view('Dashboard.products.import')->with([
+            'merchants' => Merchant::orderBy('name')->get(),
+        ]);
+    }
+
+    public function import(Request $request)
+    {
+        $validated = $request->validate([
+            'merchant_id' => ['nullable', 'integer', 'exists:merchants,id'],
+            'rows' => ['required', 'array', 'max:1000'],
+            'rows.*.name_ar' => ['nullable', 'string', 'max:255'],
+            'rows.*.description_ar' => ['nullable', 'string'],
+            'rows.*.price' => ['nullable'],
+            'rows.*.quantity' => ['nullable'],
+            'rows.*.images' => ['nullable', 'string'],
+        ]);
+
+        $result = $this->importProducts($validated['rows'], 'user', auth('user')->id(), $validated['merchant_id'] ?? null);
+
+        if (!empty($validated['merchant_id']) && !empty($result['product_ids'])) {
+            $merchant = Merchant::find($validated['merchant_id']);
+            if ($merchant) {
+                foreach (Product::with('translations')->whereIn('id', $result['product_ids'])->get() as $product) {
+                    $this->notifyMerchant($product, 'product_assigned', trans('admin.New product assigned to you'));
+                }
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'created' => $result['created'],
+            'updated' => $result['updated'],
+            'errors' => $result['errors'],
+        ]);
     }
 
     private function notifyMerchant($product, $type, $title)
@@ -337,32 +369,17 @@ class ProductController extends Controller
 
     private function validateProduct(Request $request, $ignoreId = null)
     {
-        $rules = [
-            'sku' => ['nullable', 'string', 'max:100', Rule::unique('products', 'sku')->ignore($ignoreId)],
+        $validated = $request->validate([
+            'ar.name' => ['nullable', 'string', 'max:255'],
+            'ar.description' => ['nullable', 'string'],
             'price' => ['nullable', 'numeric', 'min:0'],
             'quantity' => ['nullable', 'integer', 'min:0'],
             'merchant_id' => ['nullable', 'integer', 'exists:merchants,id'],
-            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'status' => ['required', Rule::in([0, 1])],
             'images' => ['nullable', 'array'],
             'images.*' => ['image', 'mimes:jpg,jpeg,png,webp,gif', 'max:4096'],
-        ];
+        ]);
 
-        foreach (array_keys(config('laravellocalization.supportedLocales')) as $locale) {
-            $rules["{$locale}.name"] = ['nullable', 'string', 'max:255'];
-            $rules["{$locale}.description"] = ['nullable', 'string'];
-        }
-
-        $validated = $request->validate($rules);
-
-        if (!empty($validated['category_id'])) {
-            $category = Category::find($validated['category_id']);
-            if (!$category || $category->level() !== 1) {
-                throw ValidationException::withMessages([
-                    'category_id' => trans('admin.Product category must be a collection'),
-                ]);
-            }
-        }
+        $validated['en'] = ['name' => null, 'description' => null];
 
         return $validated;
     }

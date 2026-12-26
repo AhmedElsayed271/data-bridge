@@ -86,6 +86,8 @@ Route::group(
                 });
 
                 Route::group(['prefix' => 'products', 'as'=>'products.'],function(){
+                    Route::get('/import', [AdminProductController::class, 'importForm'])->name('import.form');
+                    Route::post('/import', [AdminProductController::class, 'import'])->name('import');
                     Route::get('/export', [AdminProductController::class, 'export'])->name('export');
                     Route::get('/', [AdminProductController::class, 'index'])->name('index');
                     Route::get('/create', [AdminProductController::class, 'create'])->name('create');
@@ -126,6 +128,8 @@ Route::group(
                 Route::get('notifications/{id}/read', [SharedNotificationController::class, 'markRead'])->name('notifications.read');
 
                 Route::group(['prefix' => 'products', 'as'=>'products.'],function(){
+                    Route::get('/import', [MerchantProductController::class, 'importForm'])->name('import.form');
+                    Route::post('/import', [MerchantProductController::class, 'import'])->name('import');
                     Route::get('/', [MerchantProductController::class, 'index'])->name('index');
                     Route::get('/create', [MerchantProductController::class, 'create'])->name('create');
                     Route::post('/create', [MerchantProductController::class, 'store'])->name('store');

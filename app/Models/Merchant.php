@@ -27,6 +27,7 @@ class Merchant extends Authenticatable
         'can_edit_products' => 'boolean',
         'can_delete_products' => 'boolean',
         'can_upload_images' => 'boolean',
+        'can_import_products' => 'boolean',
     ];
 
     public function products()

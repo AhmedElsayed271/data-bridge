@@ -1,30 +1,21 @@
 @php
     $existingImages = isset($data) ? $data->images : collect();
     $existingCount = $existingImages->count();
-    $initialStatus = old('status', isset($data) ? $data->status : 1);
     $initialQty = isset($data) ? (int) $data->quantity : 0;
     $initialQtyClass = $initialQty > 5 ? 'qty-available' : ($initialQty > 0 ? 'qty-low' : 'qty-out');
     $initialQtyWord = $initialQty > 5 ? trans('admin.Available') : ($initialQty > 0 ? trans('admin.Low stock') : trans('admin.Out of stock'));
     $checklistLabels = [
-        'name_en' => trans('admin.Name') . ' (English)',
         'name_ar' => trans('admin.Name') . ' (العربية)',
-        'description_en' => trans('admin.Description') . ' (English)',
         'description_ar' => trans('admin.Description') . ' (العربية)',
         'price' => trans('admin.Price'),
         'quantity' => trans('admin.Quantity'),
-        'category' => trans('admin.Category'),
-        'sku' => trans('admin.SKU'),
         'images' => trans('admin.Images'),
     ];
     $initialChecks = [
-        'name_en' => filled(isset($data) ? $data->translate('en')?->name : null),
         'name_ar' => filled(isset($data) ? $data->translate('ar')?->name : null),
-        'description_en' => filled(isset($data) ? $data->translate('en')?->description : null),
         'description_ar' => filled(isset($data) ? $data->translate('ar')?->description : null),
         'price' => isset($data) && $data->price !== null && $data->price !== '',
         'quantity' => $initialQty > 0,
-        'category' => isset($data) && !empty($data->category_id),
-        'sku' => isset($data) && trim((string) $data->sku) !== '',
         'images' => $existingCount > 0,
     ];
     $initialPercent = (int) round(array_sum($initialChecks) / count($initialChecks) * 100);
@@ -54,15 +45,7 @@
         </div>
         <div class="row" id="jsNewThumbs"></div>
 
-        <div class="mt-2">
-            <span id="jsPreviewStatus" class="badge {{ (string) $initialStatus === '1' ? 'badge-success' : 'badge-danger' }}">
-                {{ (string) $initialStatus === '1' ? trans('admin.Active') : trans('admin.Inactive') }}
-            </span>
-            <span id="jsPreviewCategory" class="badge badge-primary">{{ optional($data ?? null)->category?->name ?: '—' }}</span>
-        </div>
-
-        <h4 id="jsPreviewName" class="font-weight-bold mt-2 mb-1">{{ isset($data) && $data->name ? $data->name : trans('admin.Product') }}</h4>
-        <div class="product-card-meta"><i class="fas fa-barcode"></i> <span id="jsPreviewSku">{{ isset($data) && $data->sku ? $data->sku : '—' }}</span></div>
+        <h4 id="jsPreviewName" class="font-weight-bold mt-3 mb-1">{{ isset($data) && $data->translate('ar')?->name ? $data->translate('ar')->name : trans('admin.Product') }}</h4>
 
         @isset($merchants)
             <div class="product-card-meta"><i class="fas fa-store"></i> <span id="jsPreviewMerchant">{{ optional($data ?? null)->merchant?->name ?: '—' }}</span></div>
@@ -72,7 +55,7 @@
             <div class="product-card-meta"><i class="fas fa-store"></i> {{ auth('merchant')->user()->name }}</div>
         @endif
 
-        <p id="jsPreviewDesc" class="product-card-desc mt-2">{{ isset($data) && $data->description ? $data->description : '—' }}</p>
+        <p id="jsPreviewDesc" class="product-card-desc mt-2">{{ isset($data) && $data->translate('ar')?->description ? $data->translate('ar')->description : '—' }}</p>
 
         <div class="border-top mt-3 pt-3">
             <div class="d-flex justify-content-between align-items-center">
@@ -139,19 +122,15 @@
     function refreshChecklist(withHighlight) {
       var imagesEl = byName('images[]');
       var checks = {
-        name_en: !!((byName('en[name]') || {}).value || '').trim(),
         name_ar: !!((byName('ar[name]') || {}).value || '').trim(),
-        description_en: !!((byName('en[description]') || {}).value || '').trim(),
         description_ar: !!((byName('ar[description]') || {}).value || '').trim(),
         price: ((byName('price') || {}).value || '') !== '',
         quantity: parseInt((byName('quantity') || {}).value, 10) > 0,
-        category: !!((byName('category_id') || {}).value || ''),
-        sku: !!((byName('sku') || {}).value || '').trim(),
         images: existingCount + (imagesEl ? imagesEl.files.length : 0) > 0
       };
 
       var filled = 0;
-      var requiredKeys = ['name_en', 'name_ar', 'description_en', 'description_ar', 'price'];
+      var requiredKeys = ['name_ar', 'description_ar', 'price'];
       var requiredFilled = 0;
       document.querySelectorAll('#jsCompletionList li').forEach(function (li) {
         var ok = !!checks[li.getAttribute('data-check')];
@@ -161,7 +140,7 @@
         li.className = ok ? 'checklist-ok' : 'checklist-missing';
       });
 
-      var percent = Math.round(filled / 9 * 100);
+      var percent = Math.round(filled / 5 * 100);
       setText('jsCompletionPercent', percent + '%');
       var bar = document.getElementById('jsCompletionBar');
       if (bar) {
@@ -176,12 +155,8 @@
       }
     }
 
-    var currentLocale = @json(app()->getLocale());
-    var nameInput = byName(currentLocale + '[name]') || byName('name');
+    var nameInput = byName('ar[name]') || byName('name');
     if (nameInput) nameInput.addEventListener('input', function () { setText('jsPreviewName', dash(nameInput.value) === '—' ? productText : nameInput.value); });
-
-    var skuInput = byName('sku');
-    if (skuInput) skuInput.addEventListener('input', function () { setText('jsPreviewSku', dash(skuInput.value)); });
 
     var priceInput = byName('price');
     if (priceInput) priceInput.addEventListener('input', function () { setText('jsPreviewPrice', dash(priceInput.value)); });
@@ -197,20 +172,8 @@
       else { badge.textContent = n + ' ' + qtyOutText; badge.className = 'qty-badge qty-out'; }
     });
 
-    var descriptionInput = byName(currentLocale + '[description]') || byName('description');
+    var descriptionInput = byName('ar[description]') || byName('description');
     if (descriptionInput) descriptionInput.addEventListener('input', function () { setText('jsPreviewDesc', dash(descriptionInput.value)); });
-
-    var statusSelect = byName('status');
-    if (statusSelect) statusSelect.addEventListener('change', function () {
-      var badge = document.getElementById('jsPreviewStatus');
-      if (!badge) return;
-      var isActive = statusSelect.value === '1';
-      badge.textContent = isActive ? activeText : inactiveText;
-      badge.className = 'badge ' + (isActive ? 'badge-success' : 'badge-danger');
-    });
-
-    var categorySelect = byName('category_id');
-    if (categorySelect) categorySelect.addEventListener('change', function () { setText('jsPreviewCategory', selectedText(categorySelect)); });
 
     var merchantSelect = byName('merchant_id');
     if (merchantSelect) merchantSelect.addEventListener('change', function () { setText('jsPreviewMerchant', selectedText(merchantSelect)); });

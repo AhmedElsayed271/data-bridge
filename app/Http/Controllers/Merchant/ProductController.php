@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Notifications\ProductNotification;
 use App\Traits\ProductImageUploads;
+use App\Traits\ProductImport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -15,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
-    use ProductImageUploads;
+    use ProductImageUploads, ProductImport;
     public function __construct()
     {
         $this->middleware('auth:merchant');
@@ -125,14 +126,11 @@ class ProductController extends Controller
         abort_unless($this->merchant()->can_edit_products, 403);
 
         $product = $this->ownProduct($id);
-        $oldSku = $product->sku;
         $product->load(['translations', 'images']);
         $wasComplete = $product->isComplete();
         $beforeValues = [
             'price' => $product->price,
             'quantity' => $product->quantity,
-            'category_id' => $product->category_id,
-            'status' => $product->status,
             'translations' => $product->translations->mapWithKeys(fn ($t) => [
                 $t->locale => ['name' => $t->name, 'description' => $t->description],
             ])->all(),
@@ -140,18 +138,12 @@ class ProductController extends Controller
 
         $isDraft = $request->input('action') === 'draft';
         $validated = $this->validateProduct($request, true, $product->id, $isDraft);
-        unset($validated['images']);
-        // SKU is set by the admin (image filenames depend on it) and locked for merchants once present.
-        if (!empty($oldSku)) {
-            unset($validated['sku']);
-        }
+        unset($validated['images'], $validated['sku']);
 
         try {
             DB::beginTransaction();
             $product->update($validated);
-            if (array_key_exists('sku', $validated) && ($validated['sku'] ?? null) !== $oldSku) {
-                $this->renameProductImagesForSku($product);
-            }
+            $product->update(['sku' => null, 'category_id' => null, 'status' => 1]);
             $uploadedImages = false;
             if ($this->merchant()->can_upload_images) {
                 $uploadedImages = $request->hasFile('images');
@@ -176,6 +168,36 @@ class ProductController extends Controller
 
             return redirect(route('merchant.products.index'))->with('error', 'faild');
         }
+    }
+
+    public function importForm()
+    {
+        abort_unless($this->merchant()->can_import_products, 403);
+
+        return view('Merchant.products.import');
+    }
+
+    public function import(Request $request)
+    {
+        abort_unless($this->merchant()->can_import_products, 403);
+
+        $validated = $request->validate([
+            'rows' => ['required', 'array', 'max:1000'],
+            'rows.*.name_ar' => ['nullable', 'string', 'max:255'],
+            'rows.*.description_ar' => ['nullable', 'string'],
+            'rows.*.price' => ['nullable'],
+            'rows.*.quantity' => ['nullable'],
+            'rows.*.images' => ['nullable', 'string'],
+        ]);
+
+        $result = $this->importProducts($validated['rows'], 'merchant', $this->merchant()->id, $this->merchant()->id);
+
+        return response()->json([
+            'status' => 'success',
+            'created' => $result['created'],
+            'updated' => $result['updated'],
+            'errors' => $result['errors'],
+        ]);
     }
 
     public function destroy($id)
@@ -204,7 +226,7 @@ class ProductController extends Controller
             return true;
         }
 
-        foreach (['price', 'quantity', 'category_id', 'status'] as $field) {
+        foreach (['price', 'quantity'] as $field) {
             if (array_key_exists($field, $validated) && (string) ($validated[$field] ?? '') !== (string) ($before[$field] ?? '')) {
                 return true;
             }
@@ -250,15 +272,10 @@ class ProductController extends Controller
         $rules = [
             'sku' => ['nullable', 'string', 'max:100', Rule::unique('products', 'sku')->ignore($ignoreId)],
             'price' => [$required ? 'required' : 'nullable', 'numeric', 'min:0'],
-            'quantity' => [$required ? 'required' : 'nullable', 'integer', 'min:0'],
-            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'status' => ['required', Rule::in([0, 1])],
+            'quantity' => ['nullable', 'integer', 'min:0'],
+            'ar.name' => [$required ? 'required' : 'nullable', 'string', 'max:255'],
+            'ar.description' => ['nullable', 'string'],
         ];
-
-        foreach (array_keys(config('laravellocalization.supportedLocales')) as $locale) {
-            $rules["{$locale}.name"] = [$required ? 'required' : 'nullable', 'string', 'max:255'];
-            $rules["{$locale}.description"] = ['nullable', 'string'];
-        }
 
         if ($this->merchant()->can_upload_images) {
             $rules['images'] = ['nullable', 'array'];
@@ -267,14 +284,7 @@ class ProductController extends Controller
 
         $validated = $request->validate($rules);
 
-        if (!empty($validated['category_id'])) {
-            $category = Category::find($validated['category_id']);
-            if (!$category || $category->level() !== 1) {
-                throw ValidationException::withMessages([
-                    'category_id' => trans('admin.Product category must be a collection'),
-                ]);
-            }
-        }
+        $validated['en'] = ['name' => null, 'description' => null];
 
         return $validated;
     }

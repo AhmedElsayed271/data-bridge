@@ -23,6 +23,16 @@
             <a href="{{ route('merchant.products.index', ['completion' => 'complete']) }}" class="btn btn-sm {{ ($completionFilter ?? 'needs') === 'complete' ? 'btn-primary' : 'btn-default' }}">{{ trans('admin.Complete') }} ({{ $completionCounts['complete'] }})</a>
         </div>
 
+    @if (auth('merchant')->user()->can_import_products)
+        <div class="card mb-3">
+            <div class="card-body">
+                <a href="{{ route('merchant.products.import.form') }}" class="btn btn-info">
+                    <i class="fas fa-file-import"></i> {{ trans('admin.Import products') }}
+                </a>
+            </div>
+        </div>
+    @endif
+
     @if ($products->isNotEmpty())
         <div class="row">
             @foreach ($products as $product)
@@ -30,28 +40,22 @@
                     <div class="product-card">
                         <a href="{{ route('merchant.products.preview', $product->id) }}">
                             @if ($product->primaryImage())
-                                <img src="{{ $product->primaryImage()->url }}" class="product-card-img" alt="{{ $product->name }}">
+                                <img src="{{ $product->primaryImage()->url }}" class="product-card-img" alt="{{ $product->translate('ar')?->name }}">
                             @else
                                 <div class="product-card-placeholder"><i class="fas fa-image"></i></div>
                             @endif
                         </a>
                         <div class="product-card-body">
                             <div>
-                                @if ($product->isActive())
-                                    <span class="badge badge-success">{{ trans('admin.Active') }}</span>
-                                @else
-                                    <span class="badge badge-danger">{{ trans('admin.Inactive') }}</span>
-                                @endif
-                                <span class="badge badge-primary">{{ $product->category?->name ?: '—' }}</span>
                                 <span class="qty-badge {{ $product->quantity > 5 ? 'qty-available' : ($product->quantity > 0 ? 'qty-low' : 'qty-out') }}">{{ $product->quantity }} {{ $product->quantity > 5 ? trans('admin.Available') : ($product->quantity > 0 ? trans('admin.Low stock') : trans('admin.Out of stock')) }}</span>
                             </div>
                             <h4 class="product-card-name">
-                                <a href="{{ route('merchant.products.preview', $product->id) }}">{{ $product->name ?: trans('admin.Product') }}</a>
+                                <a href="{{ route('merchant.products.preview', $product->id) }}">{{ $product->translate('ar')?->name ?: trans('admin.Product') }}</a>
                             </h4>
                             <div class="product-card-meta">
                                 <i class="fas fa-images"></i> {{ $product->images->count() }} {{ trans('admin.Images') }}
                             </div>
-                            <p class="product-card-desc">{{ $product->description ? \Illuminate\Support\Str::limit($product->description, 90) : '—' }}</p>
+                            <p class="product-card-desc">{{ $product->translate('ar')?->description ? \Illuminate\Support\Str::limit($product->translate('ar')->description, 90) : '—' }}</p>
                             <x-product-completion :product="$product" />
                         </div>
                         <div class="product-card-footer">
@@ -95,11 +99,9 @@
                     <th>#</th>
                     <th>{{ trans('admin.Name') }}</th>
                     <th>{{ trans('admin.Images') }}</th>
-                    <th>{{ trans('admin.Category') }}</th>
                     <th>{{ trans('admin.Price') }}</th>
                     <th>{{ trans('admin.Quantity') }}</th>
                     <th>{{ trans('admin.Completion') }}</th>
-                    <th>{{ trans('admin.Status') }}</th>
                     <th>{{ trans('admin.Actions') }}</th>
                 </tr>
                 </thead>
@@ -107,7 +109,7 @@
                     @foreach ($products as $product)
                         <tr>
                             <td>{{ $product->id }}</td>
-                            <td>{{ $product->name ?: '—' }}</td>
+                            <td>{{ $product->translate('ar')?->name ?: '—' }}</td>
                             <td>
                                 @if ($product->primaryImage())
                                     <a href="{{ route('merchant.products.preview', $product->id) }}">
@@ -117,17 +119,9 @@
                                     <span class="text-muted">—</span>
                                 @endif
                             </td>
-                            <td>{{ $product->category?->name ?: '—' }}</td>
                             <td>{{ $product->price ?? '—' }}</td>
                             <td><span class="qty-badge {{ $product->quantity > 5 ? 'qty-available' : ($product->quantity > 0 ? 'qty-low' : 'qty-out') }}">{{ $product->quantity }} {{ $product->quantity > 5 ? trans('admin.Available') : ($product->quantity > 0 ? trans('admin.Low stock') : trans('admin.Out of stock')) }}</span></td>
                             <td><x-product-completion :product="$product" /></td>
-                            <td>
-                                @if ($product->isActive())
-                                    <span class="badge badge-success">{{ trans('admin.Active') }}</span>
-                                @else
-                                    <span class="badge badge-danger">{{ trans('admin.Inactive') }}</span>
-                                @endif
-                            </td>
                             <td>
                                 <div class="dropdown">
                                     <button type="button" class="btn btn-icon" data-toggle="dropdown" aria-label="{{ trans('admin.Actions') }}">
@@ -154,4 +148,8 @@
         </div>
     </div>
     </section>
+@endsection
+
+@section('script')
+<script src="{{ asset('assets/admin/js/excel-export.js') }}"></script>
 @endsection

@@ -38,12 +38,7 @@
                 </div>
 
                 <div class="col-lg-5">
-                    <h2 class="font-weight-bold mb-3">{{ $product->name ?: trans('admin.Product') }}</h2>
-
-                    <div class="form-group">
-                        <label>{{ trans('admin.SKU') }}</label>
-                        <div class="font-weight-bold">{{ $product->sku ?: '—' }}</div>
-                    </div>
+                    <h2 class="font-weight-bold mb-3">{{ $product->translate('ar')?->name ?: trans('admin.Product') }}</h2>
                     <div class="form-group">
                         <x-product-completion :product="$product" />
                     </div>
@@ -56,22 +51,8 @@
                         <div><span class="qty-badge {{ $product->quantity > 5 ? 'qty-available' : ($product->quantity > 0 ? 'qty-low' : 'qty-out') }}">{{ $product->quantity }} {{ $product->quantity > 5 ? trans('admin.Available') : ($product->quantity > 0 ? trans('admin.Low stock') : trans('admin.Out of stock')) }}</span></div>
                     </div>
                     <div class="form-group">
-                        <label>{{ trans('admin.Category') }}</label>
-                        <div class="font-weight-bold">{{ $product->category?->name ?: '—' }}</div>
-                    </div>
-                    <div class="form-group">
-                        <label>{{ trans('admin.Status') }}</label>
-                        <div>
-                            @if ($product->isActive())
-                                <span class="badge badge-success">{{ trans('admin.Active') }}</span>
-                            @else
-                                <span class="badge badge-danger">{{ trans('admin.Inactive') }}</span>
-                            @endif
-                        </div>
-                    </div>
-                    <div class="form-group">
                         <label>{{ trans('admin.Description') }}</label>
-                        <div>{{ $product->description ?: '—' }}</div>
+                        <div>{{ $product->translate('ar')?->description ?: '—' }}</div>
                     </div>
                     <div class="form-group">
                         <label>{{ trans('admin.Images') }}</label>

@@ -43,6 +43,16 @@
                 </p>
               </a>
             </li>
+            @if (auth('merchant')->user()->can_import_products)
+              <li class="nav-item">
+                <a href="{{route('merchant.products.import.form')}}" class="nav-link {{request()->routeIs('merchant.products.import.form')? 'active':''}}">
+                  <i class="nav-icon fas fa-file-import"></i>
+                  <p>
+                    {{ trans('admin.Import products') }}
+                  </p>
+                </a>
+              </li>
+            @endif
           @else
             <li class="nav-item">
               <a href="{{route('dashboard.home')}}" class="nav-link {{request()->is('*/dashboard')? 'active':''}}">
@@ -129,6 +139,17 @@
                 <i class="nav-icon fas fa-box"></i>
                 <p>
                   {{ trans('admin.Products') }}
+                </p>
+              </a>
+            </li>
+          @endif
+
+          @if ($panelAdmin?->has_permission('import-products'))
+            <li class="nav-item">
+              <a href="{{route('dashboard.products.import.form')}}" class="nav-link {{request()->routeIs('dashboard.products.import.form')? 'active':''}}">
+                <i class="nav-icon fas fa-file-import"></i>
+                <p>
+                  {{ trans('admin.Import products') }}
                 </p>
               </a>
             </li>

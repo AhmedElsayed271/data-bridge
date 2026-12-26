@@ -64,6 +64,7 @@
                 'can_edit_products' => [trans('admin.Edit products'), 1],
                 'can_delete_products' => [trans('admin.Delete products'), 0],
                 'can_upload_images' => [trans('admin.Upload images'), 1],
+                'can_import_products' => [trans('admin.Import products'), 1],
             ];
         @endphp
         @foreach ($merchantPermissions as $field => [$label, $default])

@@ -74,15 +74,14 @@ class Product extends Model implements TranslatableContract
     }
 
     /**
-     * Required for completeness/export: name + description in both
-     * languages, and price. Keys are stable identifiers used by blades/JS.
+     * Arabic-only entry: required for completeness/export are the
+     * Arabic name, Arabic description and price. Keys are stable
+     * identifiers used by blades/JS.
      */
     public function missingRequiredFields()
     {
         $checks = [
-            'name_en' => $this->translationField('en', 'name'),
             'name_ar' => $this->translationField('ar', 'name'),
-            'description_en' => $this->translationField('en', 'description'),
             'description_ar' => $this->translationField('ar', 'description'),
             'price' => $this->price,
         ];
@@ -104,14 +103,6 @@ class Product extends Model implements TranslatableContract
             $missing[] = 'quantity';
         }
 
-        if (empty($this->category_id)) {
-            $missing[] = 'category';
-        }
-
-        if (trim((string) $this->sku) === '') {
-            $missing[] = 'sku';
-        }
-
         $imagesCount = $this->relationLoaded('images') ? $this->images->count() : $this->images()->count();
         if ($imagesCount < 1) {
             $missing[] = 'images';
@@ -122,7 +113,7 @@ class Product extends Model implements TranslatableContract
 
     public function completionPercent()
     {
-        $total = 9; // 5 required + 4 recommended
+        $total = 5; // 3 required + 2 recommended
         $filled = $total - (count($this->missingRequiredFields()) + count($this->missingRecommendedFields()));
 
         return (int) round($filled / $total * 100);

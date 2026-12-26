@@ -1,24 +1,13 @@
 <div class="card-body">
     <div class="row">
-        @foreach(LaravelLocalization::getSupportedLocales() as $localeCode => $properties)
-            <div class="col-lg-6">
-                <div class="form-group">
-                    <label>{{ trans('admin.Name') }} ({{ $properties['native'] }})</label>
-                    <input type="text" class="form-control" name="{{ $localeCode }}[name]" value="{{ isset($data) ? $data->translate($localeCode)?->name : old("{$localeCode}.name") }}">
-                    @error("{$localeCode}.name")
-                        <span class="invalid-feedback">{{ $message }}</span>
-                    @enderror
-                </div>
-            </div>
-        @endforeach
-
         <div class="col-lg-6">
-            @include('components.form.input', [
-                'class' => 'form-control',
-                'name' => "sku",
-                'value' => isset($data) ? $data->sku : old('sku'),
-                'label' => trans('admin.SKU'),
-            ])
+            <div class="form-group">
+                <label>{{ trans('admin.Name') }} (العربية)</label>
+                <input type="text" class="form-control" name="ar[name]" value="{{ isset($data) ? $data->translate('ar')?->name : old('ar.name') }}">
+                @error('ar.name')
+                    <span class="invalid-feedback">{{ $message }}</span>
+                @enderror
+            </div>
         </div>
 
         <div class="col-lg-6">
@@ -54,46 +43,15 @@
             ])
         </div>
 
-        <div class="col-lg-6">
+        <div class="col-12">
             <div class="form-group">
-                <label>{{ trans('admin.Category') }}</label>
-                <select class="form-control select2" name="category_id" style="width: 100%;">
-                    <option value="">{{ trans('admin.Select') }}</option>
-                    @foreach ($categories as $collection)
-                        <option value="{{ $collection->id }}" @selected((string) old('category_id', isset($data) ? $data->category_id : '') === (string) $collection->id)>{{ $collection->parent?->name }} &gt; {{ $collection->name }}</option>
-                    @endforeach
-                </select>
-                @error('category_id')
+                <label>{{ trans('admin.Description') }} (العربية)</label>
+                <textarea class="form-control" name="ar[description]" rows="4">{{ isset($data) ? $data->translate('ar')?->description : old('ar.description') }}</textarea>
+                @error('ar.description')
                     <span class="invalid-feedback">{{ $message }}</span>
                 @enderror
             </div>
         </div>
-
-        <div class="col-lg-6">
-            <div class="form-group">
-                <label>{{ trans('admin.Status') }}</label>
-                <select class="form-control" name="status" style="width: 100%;">
-                    @php $selectedStatus = old('status', isset($data) ? $data->status : 1); @endphp
-                    <option value="1" {{ (string) $selectedStatus === '1' ? 'selected' : '' }}>{{ trans('admin.Active') }}</option>
-                    <option value="0" {{ (string) $selectedStatus === '0' ? 'selected' : '' }}>{{ trans('admin.Inactive') }}</option>
-                </select>
-                @error('status')
-                    <span class="invalid-feedback">{{ $message }}</span>
-                @enderror
-            </div>
-        </div>
-
-        @foreach(LaravelLocalization::getSupportedLocales() as $localeCode => $properties)
-            <div class="col-lg-6">
-                <div class="form-group">
-                    <label>{{ trans('admin.Description') }} ({{ $properties['native'] }})</label>
-                    <textarea class="form-control" name="{{ $localeCode }}[description]" rows="4">{{ isset($data) ? $data->translate($localeCode)?->description : old("{$localeCode}.description") }}</textarea>
-                    @error("description.{$localeCode}")
-                        <span class="invalid-feedback">{{ $message }}</span>
-                    @enderror
-                </div>
-            </div>
-        @endforeach
 
         <div class="col-12">
             <h3 class="section-title">{{ trans('admin.Images') }}</h3>

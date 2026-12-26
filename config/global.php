@@ -8,7 +8,7 @@ return [
         'roles' => ['read', 'create', 'update', 'delete'],
         'categories' => ['read', 'create', 'update', 'delete'],
         'merchants' => ['read', 'create', 'update', 'delete'],
-        'products' => ['read', 'create', 'update', 'delete'],
+        'products' => ['read', 'create', 'update', 'delete', 'import'],
     ],
 ]
 ?>

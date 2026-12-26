@@ -51,6 +51,7 @@ class MerchantController extends Controller
                 'can_edit_products' => $request->boolean('can_edit_products'),
                 'can_delete_products' => $request->boolean('can_delete_products'),
                 'can_upload_images' => $request->boolean('can_upload_images'),
+                'can_import_products' => $request->boolean('can_import_products'),
             ]));
             DB::commit();
 
@@ -90,6 +91,7 @@ class MerchantController extends Controller
                 'can_edit_products' => $request->boolean('can_edit_products'),
                 'can_delete_products' => $request->boolean('can_delete_products'),
                 'can_upload_images' => $request->boolean('can_upload_images'),
+                'can_import_products' => $request->boolean('can_import_products'),
             ]);
 
             if (!empty($validated['password'])) {

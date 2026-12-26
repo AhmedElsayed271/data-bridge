@@ -1,8 +1,6 @@
 @php
     $missingLabels = [
-        'name_en' => trans('admin.Name') . ' (English)',
         'name_ar' => trans('admin.Name') . ' (العربية)',
-        'description_en' => trans('admin.Description') . ' (English)',
         'description_ar' => trans('admin.Description') . ' (العربية)',
         'price' => trans('admin.Price'),
     ];
